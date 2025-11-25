@@ -9,7 +9,13 @@ import {
   CopyIcon,
   PhoneOffIcon,
   SendIcon,
+  ArrowLeft,
+  ShieldCheck,
+  Sparkles
 } from "lucide-react"
+import Link from "next/link"
+import { useParams } from "next/navigation"
+import { motion } from "motion/react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -37,6 +43,30 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 
+// Persona Configuration
+const PERSONAS = {
+  lydia: {
+    name: "Lydia",
+    role: "The Educator",
+    theme: "purple",
+    gradient: "from-purple-500 to-teal-400",
+    lightBg: "bg-purple-50",
+    primaryColor: "text-purple-600",
+    borderColor: "border-purple-200",
+    firstMessage: "Hello! I'm Lydia. I'm here to answer your questions about health and safety. Everything stays between us.",
+  },
+  kobby: {
+    name: "Kobby",
+    role: "The Big Brother",
+    theme: "orange",
+    gradient: "from-orange-500 to-blue-500",
+    lightBg: "bg-orange-50",
+    primaryColor: "text-orange-600",
+    borderColor: "border-orange-200",
+    firstMessage: "Yo! Kobby here. Let's talk about whatever's on your mind. No judgment, just vibes.",
+  },
+}
+
 type SystemMessageType = "initial" | "connecting" | "connected" | "error"
 
 interface ChatMessage {
@@ -48,8 +78,7 @@ interface ChatMessage {
 
 const DEFAULT_AGENT = {
   agentId: process.env.NEXT_PUBLIC_ELEVENLABS_AGENT_ID!,
-  name: "Customer Support",
-  description: "AI Voice Assistant",
+  name: "Lydia",
 }
 
 type ChatActionsProps = ComponentProps<"div">
@@ -107,6 +136,10 @@ const ChatAction = ({
 }
 
 export default function Page() {
+  const params = useParams()
+  const personaId = (params.id as string) || "lydia"
+  const persona = PERSONAS[personaId as keyof typeof PERSONAS] || PERSONAS.lydia
+
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [agentState, setAgentState] = useState<
     "disconnected" | "connecting" | "connected" | "disconnecting" | null
@@ -119,13 +152,11 @@ export default function Page() {
 
   const conversation = useConversation({
     onConnect: () => {
-      // Only clear messages for voice mode
       if (!isTextOnlyModeRef.current) {
         setMessages([])
       }
     },
     onDisconnect: () => {
-      // Only clear messages for voice mode
       if (!isTextOnlyModeRef.current) {
         setMessages([])
       }
@@ -142,9 +173,6 @@ export default function Page() {
     onError: (error) => {
       console.error("Error:", error)
       setAgentState("disconnected")
-    },
-    onDebug: (debug) => {
-      console.log("Debug:", debug)
     },
   })
 
@@ -187,9 +215,6 @@ export default function Page() {
             conversation: {
               textOnly: textOnly,
             },
-            agent: {
-              firstMessage: textOnly ? "" : undefined,
-            },
           },
           onStatusChange: (status) => setAgentState(status.status),
         })
@@ -199,7 +224,7 @@ export default function Page() {
         setMessages([])
       }
     },
-    [conversation, getMicStream]
+    [conversation, getMicStream, persona.firstMessage]
   )
 
   const handleCall = useCallback(async () => {
@@ -243,9 +268,7 @@ export default function Page() {
 
       try {
         await startConversation(true, true)
-        // Add message once converstation started
         setMessages([userMessage])
-        // Send message after connection is established
         conversation.sendUserMessage(messageToSend)
       } catch (error) {
         console.error("Failed to start conversation:", error)
@@ -295,155 +318,193 @@ export default function Page() {
   }, [conversation])
 
   return (
-    <Card
-      className={cn(
-        "mx-auto flex h-[380px] w-full flex-col gap-0 overflow-hidden"
-      )}
-    >
-      <CardHeader className="flex shrink-0 flex-row items-center justify-between pb-4">
-        <div className="flex items-center gap-4">
-          <div className="ring-border relative size-10 overflow-hidden rounded-full ring-1">
-            <Orb
-              className="h-full w-full"
-              volumeMode="manual"
-              getInputVolume={getInputVolume}
-              getOutputVolume={getOutputVolume}
-            />
-          </div>
-          <div className="flex flex-col gap-0.5">
-            <p className="text-sm leading-none font-medium">
-              {DEFAULT_AGENT.name}
-            </p>
-            <div className="flex items-center gap-2">
-              {errorMessage ? (
-                <p className="text-destructive text-xs">{errorMessage}</p>
-              ) : agentState === "disconnected" || agentState === null ? (
-                <p className="text-muted-foreground text-xs">
-                  Tap to start voice chat
-                </p>
-              ) : agentState === "connected" ? (
-                <p className="text-xs text-green-600">Connected</p>
-              ) : isTransitioning ? (
-                <ShimmeringText
-                  text={agentState}
-                  className="text-xs capitalize"
+    <div className={cn("min-h-screen flex flex-col items-center justify-center p-4", persona.lightBg)}>
+      
+      {/* Header / Nav */}
+      <div className="w-full max-w-3xl flex items-center justify-between mb-6">
+        <Link href="/personas">
+          <Button variant="ghost" className="gap-2 hover:bg-white/50">
+            <ArrowLeft className="w-4 h-4" />
+            Back
+          </Button>
+        </Link>
+        
+        <div className="flex items-center gap-2 px-3 py-1.5 bg-white/60 backdrop-blur-sm rounded-full border border-zinc-200">
+          <ShieldCheck className="w-4 h-4 text-green-600" />
+          <span className="text-xs font-medium text-zinc-600">Anonymous Mode Active</span>
+        </div>
+      </div>
+
+      <Card
+        className={cn(
+          "mx-auto flex h-[600px] w-full max-w-3xl flex-col gap-0 overflow-hidden shadow-xl border-0 ring-1 ring-black/5",
+          "bg-white/90 backdrop-blur-xl"
+        )}
+      >
+        <CardHeader className="flex shrink-0 flex-row items-center justify-between pb-4 border-b border-zinc-100">
+          <div className="flex items-center gap-4">
+            <div className={cn("ring-2 relative size-12 overflow-hidden rounded-full p-0.5", persona.borderColor)}>
+              <div className={cn("w-full h-full rounded-full flex items-center justify-center text-white", `bg-gradient-to-br ${persona.gradient}`)}>
+                 {/* Simple Avatar Placeholder or Orb */}
+                 <Orb
+                  className="h-full w-full"
+                  volumeMode="manual"
+                  getInputVolume={getInputVolume}
+                  getOutputVolume={getOutputVolume}
                 />
-              ) : null}
+              </div>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <div className="flex items-center gap-2">
+                <p className="text-base font-bold text-zinc-900">
+                  {persona.name}
+                </p>
+                <span className="text-xs px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-500 font-medium">
+                  {persona.role}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {errorMessage ? (
+                  <p className="text-destructive text-xs">{errorMessage}</p>
+                ) : agentState === "disconnected" || agentState === null ? (
+                  <p className="text-muted-foreground text-xs flex items-center gap-1">
+                    <Sparkles className="w-3 h-3" /> Tap mic to speak
+                  </p>
+                ) : agentState === "connected" ? (
+                  <p className="text-xs text-green-600 font-medium flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+                    Listening...
+                  </p>
+                ) : isTransitioning ? (
+                  <ShimmeringText
+                    text={agentState}
+                    className="text-xs capitalize"
+                  />
+                ) : null}
+              </div>
             </div>
           </div>
-        </div>
-        <div
-          className={cn(
-            "flex h-2 w-2 rounded-full transition-all duration-300",
-            agentState === "connected" &&
-              "bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]",
-            isTransitioning && "animate-pulse bg-white/40"
-          )}
-        />
-      </CardHeader>
-      <CardContent className="flex-1 overflow-hidden p-0">
-        <Conversation className="h-full">
-          <ConversationContent className="flex min-w-0 flex-col gap-2 p-6 pb-2">
-            {messages.length === 0 ? (
-              <ConversationEmptyState
-                icon={<Orb className="size-12" />}
-                title={
-                  agentState === "connecting" ? (
-                    <ShimmeringText text="Starting conversation" />
-                  ) : agentState === "connected" ? (
-                    <ShimmeringText text="Start talking or type" />
-                  ) : (
-                    "Start a conversation"
-                  )
-                }
-                description={
-                  agentState === "connecting"
-                    ? "Connecting..."
-                    : agentState === "connected"
-                      ? "Ready to chat"
-                      : "Type a message or tap the voice button"
-                }
-              />
-            ) : (
-              messages.map((message, index) => {
-                return (
-                  <div key={index} className="flex w-full flex-col gap-1">
-                    <Message from={message.role}>
-                      <MessageContent className="max-w-full min-w-0">
+          <div
+            className={cn(
+              "flex h-3 w-3 rounded-full transition-all duration-300",
+              agentState === "connected" &&
+                "bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]",
+              isTransitioning && "animate-pulse bg-zinc-200",
+              agentState === "disconnected" && "bg-zinc-200"
+            )}
+          />
+        </CardHeader>
+        <CardContent className="flex-1 overflow-hidden p-0 bg-zinc-50/50">
+          <Conversation className="h-full">
+            <ConversationContent className="flex min-w-0 flex-col gap-4 p-6 pb-2">
+              {messages.length === 0 ? (
+                <ConversationEmptyState
+                  icon={
+                    <div className={cn("w-16 h-16 rounded-full flex items-center justify-center mb-4 opacity-20", `bg-gradient-to-br ${persona.gradient}`)}>
+                       <Sparkles className="w-8 h-8 text-white" />
+                    </div>
+                  }
+                  title={
+                    agentState === "connecting" ? (
+                      <ShimmeringText text="Connecting..." />
+                    ) : agentState === "connected" ? (
+                      <ShimmeringText text="Say hello!" />
+                    ) : (
+                      `Start chatting with ${persona.name}`
+                    )
+                  }
+                  description={
+                    agentState === "connecting"
+                      ? "Establishing secure connection..."
+                      : agentState === "connected"
+                        ? "I'm listening. Go ahead."
+                        : "Type a message below or tap the microphone to start a voice call."
+                  }
+                />
+              ) : (
+                messages.map((message, index) => {
+                  const isUser = message.role === "user"
+                  return (
+                    <motion.div 
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      key={index} 
+                      className={cn("flex w-full flex-col gap-1", isUser ? "items-end" : "items-start")}
+                    >
+                      <div className={cn(
+                        "max-w-[85%] rounded-2xl px-4 py-3 text-sm shadow-sm",
+                        isUser 
+                          ? "bg-zinc-900 text-white rounded-br-none" 
+                          : "bg-white border border-zinc-100 text-zinc-800 rounded-bl-none"
+                      )}>
                         <Response className="w-auto [overflow-wrap:anywhere] whitespace-pre-wrap">
                           {message.content}
                         </Response>
-                      </MessageContent>
+                      </div>
+                      
                       {message.role === "assistant" && (
-                        <div className="ring-border size-6 flex-shrink-0 self-end overflow-hidden rounded-full ring-1">
-                          <Orb
-                            className="h-full w-full"
-                            agentState={
-                              isCallActive && index === messages.length - 1
-                                ? "talking"
-                                : null
-                            }
-                          />
-                        </div>
+                        <ChatActions className="ml-2">
+                          <ChatAction
+                            size="sm"
+                            tooltip={copiedIndex === index ? "Copied!" : "Copy"}
+                            onClick={() => {
+                              navigator.clipboard.writeText(message.content)
+                              setCopiedIndex(index)
+                              setTimeout(() => setCopiedIndex(null), 2000)
+                            }}
+                          >
+                            {copiedIndex === index ? (
+                              <CheckIcon className="size-3" />
+                            ) : (
+                              <CopyIcon className="size-3" />
+                            )}
+                          </ChatAction>
+                        </ChatActions>
                       )}
-                    </Message>
-                    {message.role === "assistant" && (
-                      <ChatActions>
-                        <ChatAction
-                          size="sm"
-                          tooltip={copiedIndex === index ? "Copied!" : "Copy"}
-                          onClick={() => {
-                            navigator.clipboard.writeText(message.content)
-                            setCopiedIndex(index)
-                            setTimeout(() => setCopiedIndex(null), 2000)
-                          }}
-                        >
-                          {copiedIndex === index ? (
-                            <CheckIcon className="size-4" />
-                          ) : (
-                            <CopyIcon className="size-4" />
-                          )}
-                        </ChatAction>
-                      </ChatActions>
-                    )}
-                  </div>
-                )
-              })
-            )}
-          </ConversationContent>
-          <ConversationScrollButton />
-        </Conversation>
-      </CardContent>
-      <CardFooter className="shrink-0 border-t">
-        <div className="flex w-full items-center gap-2">
-          <div className="flex flex-1 items-center gap-2">
-            <Input
-              value={textInput}
-              onChange={handleTextInputChange}
-              onKeyDown={handleKeyDown}
-              placeholder="Type a message..."
-              className="h-9 focus-visible:ring-0 focus-visible:ring-offset-0"
-              disabled={isTransitioning}
-            />
-            <Button
-              onClick={handleSendText}
-              size="icon"
-              variant="ghost"
-              className="rounded-full"
-              disabled={!textInput.trim() || isTransitioning}
-            >
-              <SendIcon className="size-4" />
-              <span className="sr-only">Send message</span>
-            </Button>
+                    </motion.div>
+                  )
+                })
+              )}
+            </ConversationContent>
+            <ConversationScrollButton />
+          </Conversation>
+        </CardContent>
+        <CardFooter className="shrink-0 border-t bg-white p-4">
+          <div className="flex w-full items-center gap-3">
+            <div className="flex flex-1 items-center gap-2 bg-zinc-50 rounded-full px-2 border border-zinc-200 focus-within:border-zinc-400 focus-within:ring-1 focus-within:ring-zinc-200 transition-all">
+              <Input
+                value={textInput}
+                onChange={handleTextInputChange}
+                onKeyDown={handleKeyDown}
+                placeholder={`Message ${persona.name}...`}
+                className="h-12 border-none bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 px-4"
+                disabled={isTransitioning}
+              />
+              <Button
+                onClick={handleSendText}
+                size="icon"
+                variant="ghost"
+                className="rounded-full hover:bg-zinc-200"
+                disabled={!textInput.trim() || isTransitioning}
+              >
+                <SendIcon className="size-5 text-zinc-500" />
+                <span className="sr-only">Send message</span>
+              </Button>
+            </div>
+
+            <div className="h-8 w-px bg-zinc-200 mx-1" />
+
             {!isCallActive && (
               <Button
                 onClick={handleCall}
                 size="icon"
-                variant="ghost"
-                className={cn("relative shrink-0 rounded-full transition-all")}
+                className={cn(
+                  "relative shrink-0 rounded-full h-12 w-12 shadow-md transition-all hover:scale-105",
+                  `bg-gradient-to-br ${persona.gradient} text-white border-none`
+                )}
                 disabled={isTransitioning}
               >
-                <AudioLinesIcon className="size-4" />
+                <AudioLinesIcon className="size-6" />
                 <span className="sr-only">Start voice call</span>
               </Button>
             )}
@@ -451,17 +512,17 @@ export default function Page() {
               <Button
                 onClick={handleCall}
                 size="icon"
-                variant="secondary"
-                className={cn("relative shrink-0 rounded-full transition-all")}
+                variant="destructive"
+                className={cn("relative shrink-0 rounded-full h-12 w-12 shadow-md hover:scale-105 animate-pulse")}
                 disabled={isTransitioning}
               >
-                <PhoneOffIcon className="size-4" />
+                <PhoneOffIcon className="size-6" />
                 <span className="sr-only">End call</span>
               </Button>
             )}
           </div>
-        </div>
-      </CardFooter>
-    </Card>
+        </CardFooter>
+      </Card>
+    </div>
   )
 }
