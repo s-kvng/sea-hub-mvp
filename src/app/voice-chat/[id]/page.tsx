@@ -77,9 +77,18 @@ interface ChatMessage {
 }
 
 const DEFAULT_AGENT = {
+  personaId: "lydia",
   agentId: process.env.NEXT_PUBLIC_ELEVENLABS_AGENT_ID!,
   name: "Lydia",
 }
+
+const KOBBY_AGENT = {
+  personaId: "kobby",
+  agentId: process.env.NEXT_PUBLIC_ELEVENLABS_AGENT_ID_2!,
+  name: "Kobby",
+}
+
+
 
 type ChatActionsProps = ComponentProps<"div">
 
@@ -209,7 +218,7 @@ export default function Page() {
         }
 
         await conversation.startSession({
-          agentId: DEFAULT_AGENT.agentId,
+          agentId: personaId === "lydia" ? DEFAULT_AGENT.agentId : KOBBY_AGENT.agentId,
           connectionType: textOnly ? "websocket" : "webrtc",
           overrides: {
             conversation: {
